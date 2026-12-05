@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ระบบลงเวลาพนักงาน</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:        #0d1117;
+    --surface:   #161b22;
+    --surface2:  #1c2330;
+    --border:    #30363d;
+    --accent:    #3fb950;
+    --accent2:   #58a6ff;
+    --warn:      #f0883e;
+    --danger:    #f85149;
+    --text:      #e6edf3;
+    --muted:     #8b949e;
+    --in-color:  #3fb950;
+    --out-color: #58a6ff;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: 'Sarabun', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ── Grid Layout ── */
+  .layout {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    grid-template-rows: 56px 1fr;
+    min-height: 100vh;
+  }
+
+  /* ── Topbar ── */
+  .topbar {
+    grid-column: 1 / -1;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 24px;
+    gap: 12px;
+  }
+  .topbar .logo {
+    display: flex; align-items: center; gap: 10px;
+    font-weight: 700; font-size: 17px; color: var(--text);
+  }
+  .topbar .logo .dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity:1; transform:scale(1); }
+    50%      { opacity:.5; transform:scale(1.3); }
+  }
+  .topbar .spacer { flex: 1; }
+  .topbar .live-badge {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px; color: var(--accent);
+    background: rgba(63,185,80,.1);
+    border: 1px solid rgba(63,185,80,.3);
+    padding: 3px 10px; border-radius: 20px;
+  }
+  #clock {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px; color: var(--muted);
+  }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 20px 12px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; border-radius: 8px;
+    font-size: 14px; font-weight: 500;
+    cursor: pointer; transition: all .15s;
+    color: var(--muted);
+  }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: rgba(63,185,80,.12); color: var(--accent); }
+  .nav-item .icon { font-size: 16px; width: 20px; text-align:center; }
+  .sidebar-section {
+    font-size: 11px; font-weight: 600; letter-spacing: .08em;
+    color: var(--muted); padding: 14px 14px 6px;
+    text-transform: uppercase;
+  }
+
+  /* ── Main Content ── */
+  .main { padding: 28px; overflow-y: auto; }
+
+  /* ── Pages ── */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ── Page Header ── */
+  .page-header { margin-bottom: 24px; }
+  .page-header h1 { font-size: 22px; font-weight: 700; color: var(--text); }
+  .page-header p  { font-size: 14px; color: var(--muted); margin-top: 4px; }
+
+  /* ── Stats Grid ── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px; margin-bottom: 28px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: relative; overflow: hidden;
+    transition: border-color .2s;
+  }
+  .stat-card:hover { border-color: var(--accent2); }
+  .stat-card .label { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+  .stat-card .value { font-size: 36px; font-weight: 700; font-family: 'IBM Plex Mono', monospace; margin: 8px 0 4px; }
+  .stat-card .sub   { font-size: 12px; color: var(--muted); }
+  .stat-card.green .value { color: var(--in-color); }
+  .stat-card.blue  .value { color: var(--out-color); }
+  .stat-card.orange .value { color: var(--warn); }
+  .stat-card.white .value { color: var(--text); }
+  .stat-card::before {
+    content: ''; position: absolute;
+    top:-30px; right:-30px;
+    width: 100px; height: 100px;
+    border-radius: 50%;
+    opacity: .05;
+  }
+  .stat-card.green::before  { background: var(--in-color); }
+  .stat-card.blue::before   { background: var(--out-color); }
+  .stat-card.orange::before { background: var(--warn); }
+
+  /* ── Table ── */
+  .table-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px; overflow: hidden;
+  }
+  .table-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .table-header h3 { font-size: 15px; font-weight: 600; }
+  .btn {
+    font-family: 'Sarabun', sans-serif;
+    padding: 7px 16px; border-radius: 8px;
+    font-size: 13px; font-weight: 600;
+    cursor: pointer; border: none; transition: all .15s;
+  }
+  .btn-primary   { background: var(--accent); color: #000; }
+  .btn-primary:hover { background: #4cd964; }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { border-color: var(--accent2); }
+  .btn-danger    { background: rgba(248,81,73,.15); color: var(--danger); border: 1px solid rgba(248,81,73,.3); }
+  .btn-danger:hover { background: rgba(248,81,73,.25); }
+
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    font-size: 12px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .05em; color: var(--muted);
+    padding: 10px 20px; text-align: left;
+    background: var(--surface2); border-bottom: 1px solid var(--border);
+  }
+  tbody tr { border-bottom: 1px solid rgba(48,54,61,.5); transition: background .1s; }
+  tbody tr:hover { background: var(--surface2); }
+  tbody tr:last-child { border-bottom: none; }
+  tbody td { padding: 12px 20px; font-size: 14px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px; border-radius: 20px;
+    font-size: 12px; font-weight: 600;
+  }
+  .badge-in  { background: rgba(63,185,80,.15);  color: var(--in-color);  border: 1px solid rgba(63,185,80,.3); }
+  .badge-out { background: rgba(88,166,255,.15); color: var(--out-color); border: 1px solid rgba(88,166,255,.3); }
+  .badge-warn { background: rgba(240,136,62,.15); color: var(--warn); border: 1px solid rgba(240,136,62,.3); }
+  .mono { font-family: 'IBM Plex Mono', monospace; font-size: 13px; }
+
+  /* ── Filter Bar ── */
+  .filter-bar {
+    display: flex; gap: 10px; align-items: center;
+    padding: 14px 20px; border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .filter-bar input, .filter-bar select {
+    font-family: 'Sarabun', sans-serif;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 12px;
+    font-size: 13px; color: var(--text);
+    outline: none; transition: border-color .15s;
+  }
+  .filter-bar input:focus, .filter-bar select:focus { border-color: var(--accent2); }
+  .filter-bar input { width: 200px; }
+
+  /* ── Empty State ── */
+  .empty {
+    text-align: center; padding: 60px 20px; color: var(--muted);
+  }
+  .empty .icon { font-size: 48px; margin-bottom: 12px; }
+  .empty p { font-size: 14px; }
+
+  /* ── Register Page ── */
+  .register-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  .form-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px; padding: 24px;
+  }
+  .form-card h3 { font-size: 16px; font-weight: 600; margin-bottom: 20px; }
+  .form-group { margin-bottom: 16px; }
+  .form-group label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 6px; }
+  .form-group input[type="text"],
+  .form-group input[type="file"] {
+    font-family: 'Sarabun', sans-serif;
+    width: 100%; background: var(--surface2);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 14px; font-size: 14px; color: var(--text);
+    outline: none; transition: border-color .15s;
+  }
+  .form-group input:focus { border-color: var(--accent2); }
+
+  .drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: 12px; padding: 40px 20px;
+    text-align: center; cursor: pointer;
+    transition: all .2s; color: var(--muted);
+  }
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--accent2);
+    background: rgba(88,166,255,.05);
+    color: var(--text);
+  }
+  .drop-zone .icon { font-size: 36px; margin-bottom: 10px; }
+  .drop-zone p { font-size: 14px; }
+  #preview-img {
+    width: 100%; border-radius: 8px;
+    border: 1px solid var(--border);
+    display: none; margin-top: 12px;
+    max-height: 220px; object-fit: cover;
+  }
+
+  /* ── Employee List ── */
+  .emp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 12px;
+  }
+  .emp-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px 12px;
+    text-align: center; transition: border-color .15s;
+  }
+  .emp-card:hover { border-color: var(--accent2); }
+  .emp-avatar {
+    width: 52px; height: 52px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; margin: 0 auto 10px;
+    font-weight: 700; color: #000;
+  }
+  .emp-name { font-size: 13px; font-weight: 600; color: var(--text); }
+  .emp-status { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .emp-card.inactive {
+    opacity: .5;
+    border-color: var(--danger);
+  }
+  .emp-card.inactive .emp-avatar {
+    background: linear-gradient(135deg, #555, #333);
+    color: var(--muted);
+  }
+  .btn-deactivate {
+    margin-top: 10px; padding: 5px 10px;
+    font-size: 11px; border-radius: 6px; border: none; cursor: pointer;
+    font-family: 'Sarabun', sans-serif; font-weight: 600;
+    background: rgba(248,81,73,.15); color: var(--danger);
+    border: 1px solid rgba(248,81,73,.3); transition: background .15s;
+    width: 100%;
+  }
+  .btn-deactivate:hover { background: rgba(248,81,73,.3); }
+  .btn-reactivate {
+    margin-top: 10px; padding: 5px 10px;
+    font-size: 11px; border-radius: 6px; border: none; cursor: pointer;
+    font-family: 'Sarabun', sans-serif; font-weight: 600;
+    background: rgba(63,185,80,.15); color: var(--accent);
+    border: 1px solid rgba(63,185,80,.3); transition: background .15s;
+    width: 100%;
+  }
+  .btn-reactivate:hover { background: rgba(63,185,80,.3); }
+  .emp-filter-bar {
+    display: flex; gap: 10px; align-items: center;
+    margin-bottom: 16px; flex-wrap: wrap;
+  }
+  .emp-filter-bar label { font-size: 13px; color: var(--muted); }
+  .emp-filter-bar input[type="checkbox"] { accent-color: var(--accent); }
+
+  /* ── Setup Guide Page ── */
+  .setup-steps {
+    display: grid; gap: 16px;
+  }
+  .step-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px 24px;
+    display: flex; gap: 16px; align-items: flex-start;
+  }
+  .step-num {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: rgba(88,166,255,.15);
+    border: 1px solid var(--accent2);
+    color: var(--accent2); font-weight: 700; font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .step-content h4 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  .step-content p  { font-size: 13px; color: var(--muted); line-height: 1.6; }
+  .code-block {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px 16px; margin-top: 10px;
+    font-family: 'IBM Plex Mono', monospace; font-size: 12px;
+    color: var(--accent); white-space: pre-wrap; line-height: 1.7;
+  }
+
+  /* ── Toast ── */
+  #toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 20px;
+    font-size: 14px; font-weight: 500;
+    box-shadow: 0 8px 32px rgba(0,0,0,.4);
+    transform: translateY(80px); opacity: 0;
+    transition: all .3s; z-index: 9999;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+  #toast.success { border-color: var(--accent); color: var(--accent); }
+  #toast.error   { border-color: var(--danger); color: var(--danger); }
+
+  /* ── Chart Bar ── */
+  .mini-chart {
+    display: flex; gap: 4px; align-items: flex-end;
+    height: 50px; padding: 4px 0;
+  }
+  .bar-wrap { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: 1; }
+  .bar { width: 100%; border-radius: 3px 3px 0 0; min-height: 3px; transition: height .3s; }
+  .bar.in  { background: var(--in-color); opacity: .8; }
+  .bar.out { background: var(--out-color); opacity: .8; }
+  .bar-label { font-size: 9px; color: var(--muted); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  @media (max-width: 768px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    .register-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="logo">
+      <div class="dot"></div>
+      ระบบลงเวลาพนักงาน
+    </div>
+    <div class="spacer"></div>
+    <span class="live-badge">● LIVE</span>
+    <span id="clock">--:--:--</span>
+  </header>
+
+  <!-- Sidebar -->
+  <nav class="sidebar">
+    <div class="sidebar-section">หน้าหลัก</div>
+    <div class="nav-item active" onclick="showPage('dashboard')">
+      <span class="icon">📊</span> Dashboard
+    </div>
+    <div class="nav-item" onclick="showPage('attendance')">
+      <span class="icon">📋</span> บันทึกเวลา
+    </div>
+    <div class="sidebar-section">จัดการ</div>
+    <div class="nav-item" onclick="showPage('register')">
+      <span class="icon">👤</span> ลงทะเบียนพนักงาน
+    </div>
+    <div class="nav-item" onclick="showPage('employees')">
+      <span class="icon">👥</span> รายชื่อพนักงาน
+    </div>
+    <div class="sidebar-section">ระบบ</div>
+    <div class="nav-item" onclick="showPage('setup')">
+      <span class="icon">⚙️</span> วิธีติดตั้ง
+    </div>
+  </nav>
+
+  <!-- Main -->
+  <main class="main">
+
+    <!-- ── Dashboard ── -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-header">
+        <h1>Dashboard วันนี้</h1>
+        <p id="today-date">กำลังโหลด...</p>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card green">
+          <div class="label">เข้างานวันนี้</div>
+          <div class="value" id="stat-in">0</div>
+          <div class="sub">คน</div>
+        </div>
+        <div class="stat-card blue">
+          <div class="label">ออกงานวันนี้</div>
+          <div class="value" id="stat-out">0</div>
+          <div class="sub">คน</div>
+        </div>
+        <div class="stat-card orange">
+          <div class="label">ยังไม่ออกงาน</div>
+          <div class="value" id="stat-pending">0</div>
+          <div class="sub">คน</div>
+        </div>
+        <div class="stat-card white">
+          <div class="label">พนักงานทั้งหมด</div>
+          <div class="value" id="stat-total">0</div>
+          <div class="sub">คน</div>
+        </div>
+      </div>
+
+      <!-- Chart -->
+      <div class="table-card" style="margin-bottom:24px; padding:20px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+          <h3 style="font-size:15px;font-weight:600;">บันทึก 7 วันที่ผ่านมา</h3>
+          <div style="display:flex;gap:12px;font-size:12px;color:var(--muted);">
+            <span style="color:var(--in-color);">■ เข้างาน</span>
+            <span style="color:var(--out-color);">■ ออกงาน</span>
+          </div>
+        </div>
+        <div class="mini-chart" id="weekly-chart"></div>
+      </div>
+
+      <!-- Recent records -->
+      <div class="table-card">
+        <div class="table-header">
+          <h3>บันทึกล่าสุด (10 รายการ)</h3>
+          <button class="btn btn-secondary" onclick="loadData()">🔄 รีเฟรช</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>ชื่อพนักงาน</th>
+              <th>ประเภท</th>
+              <th>เวลา</th>
+              <th>วันที่</th>
+            </tr>
+          </thead>
+          <tbody id="recent-tbody">
+            <tr><td colspan="4"><div class="empty"><div class="icon">📭</div><p>กำลังโหลดข้อมูล...</p></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── Attendance Table ── -->
+    <div class="page" id="page-attendance">
+      <div class="page-header">
+        <h1>บันทึกเวลาทั้งหมด</h1>
+        <p>ข้อมูลจาก Google Sheets แบบ Real-time</p>
+      </div>
+
+      <div class="table-card">
+        <div class="filter-bar">
+          <input type="text" id="search-input" placeholder="🔍 ค้นหาชื่อพนักงาน..." oninput="filterTable()">
+          <select id="type-filter" onchange="filterTable()">
+            <option value="">ทุกประเภท</option>
+            <option value="เข้างาน">เข้างาน</option>
+            <option value="ออกงาน">ออกงาน</option>
+          </select>
+          <select id="date-filter" onchange="filterTable()">
+            <option value="">ทุกวัน</option>
+          </select>
+          <div style="flex:1"></div>
+          <button class="btn btn-secondary" onclick="exportCSV()">⬇ Export CSV</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>วันที่</th>
+              <th>วัน</th>
+              <th>ชื่อพนักงาน</th>
+              <th>ประเภท</th>
+              <th>เวลา</th>
+            </tr>
+          </thead>
+          <tbody id="att-tbody">
+            <tr><td colspan="6"><div class="empty"><div class="icon">📋</div><p>ยังไม่มีข้อมูล</p></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ── Register ── -->
+    <div class="page" id="page-register">
+      <div class="page-header">
+        <h1>ลงทะเบียนพนักงาน</h1>
+        <p>เพิ่มข้อมูลใบหน้าพนักงานเข้าระบบ</p>
+      </div>
+
+      <div class="register-grid">
+        <div class="form-card">
+          <h3>📸 เพิ่มพนักงานใหม่</h3>
+          <div class="form-group">
+            <label>ชื่อ-นามสกุล</label>
+            <input type="text" id="reg-name" placeholder="เช่น สมชาย ใจดี">
+          </div>
+          <div class="form-group">
+            <label>รูปภาพใบหน้า (ชัด เห็นหน้าเต็ม)</label>
+            <div class="drop-zone" id="drop-zone" onclick="document.getElementById('reg-file').click()">
+              <div class="icon">📷</div>
+              <p>คลิกหรือลากรูปมาวางที่นี่</p>
+              <p style="font-size:12px;margin-top:4px;color:var(--muted)">JPG, PNG ขนาดไม่เกิน 5MB</p>
+            </div>
+            <input type="file" id="reg-file" accept="image/*" style="display:none" onchange="previewImage(this)">
+            <img id="preview-img" alt="Preview">
+          </div>
+          <button class="btn btn-primary" style="width:100%;padding:12px" onclick="registerEmployee()">
+            ✅ ลงทะเบียน
+          </button>
+        </div>
+
+        <div class="form-card" style="border:1px solid var(--warn);background:rgba(240,136,62,0.05)">
+          <h3>🔄 ย้ายข้อมูลพนักงานเดิม → Google Sheets</h3>
+          <p style="font-size:13px;color:var(--muted);margin:8px 0 16px">
+            กดปุ่มนี้ครั้งเดียวเพื่อย้ายข้อมูลใบหน้าพนักงานทั้งหมดจากระบบเก่า
+            ไปเก็บใน Google Sheets — พนักงานไม่ต้องลงทะเบียนใหม่
+          </p>
+          <button class="btn" id="migrate-btn"
+            style="width:100%;padding:12px;background:var(--warn);color:#000;font-weight:600;border:none;border-radius:8px;cursor:pointer"
+            onclick="migrateToSheets()">
+            🚀 ย้ายข้อมูลพนักงานเดิม
+          </button>
+          <div id="migrate-result" style="margin-top:12px;display:none;padding:12px;border-radius:8px;font-size:13px"></div>
+        </div>
+
+        <div class="form-card">
+          <h3>📌 คำแนะนำการถ่ายรูป</h3>
+          <div style="display:flex;flex-direction:column;gap:12px;margin-top:4px;">
+            <div style="display:flex;gap:12px;align-items:flex-start;">
+              <span style="font-size:24px">✅</span>
+              <div>
+                <div style="font-size:14px;font-weight:600;margin-bottom:2px;">หน้าตรง เห็นหน้าชัด</div>
+                <div style="font-size:12px;color:var(--muted)">ถ่ายให้เห็นใบหน้าเต็ม ไม่มีอะไรบัง</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:12px;align-items:flex-start;">
+              <span style="font-size:24px">✅</span>
+              <div>
+                <div style="font-size:14px;font-weight:600;margin-bottom:2px;">แสงสว่างพอเพียง</div>
+                <div style="font-size:12px;color:var(--muted)">ไม่มืด ไม่สว่างจนเกินไป</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:12px;align-items:flex-start;">
+              <span style="font-size:24px">❌</span>
+              <div>
+                <div style="font-size:14px;font-weight:600;margin-bottom:2px;">ห้ามใส่หน้ากาก / แว่นดำ</div>
+                <div style="font-size:12px;color:var(--muted)">ระบบจะจำหน้าไม่ได้</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:12px;align-items:flex-start;">
+              <span style="font-size:24px">❌</span>
+              <div>
+                <div style="font-size:14px;font-weight:600;margin-bottom:2px;">ห้ามมีคนหลายคนในรูป</div>
+                <div style="font-size:12px;color:var(--muted)">ใช้รูปคนเดียวเท่านั้น</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Employees ── -->
+    <div class="page" id="page-employees">
+      <div class="page-header">
+        <h1>รายชื่อพนักงาน</h1>
+        <p>พนักงานที่ลงทะเบียนในระบบแล้ว</p>
+      </div>
+      <div class="emp-filter-bar">
+        <label>
+          <input type="checkbox" id="show-inactive" onchange="renderEmpGrid()">
+          แสดงพนักงานพ้นสภาพด้วย
+        </label>
+        <span id="emp-count" style="font-size:13px;color:var(--muted)"></span>
+      </div>
+      <div class="emp-grid" id="emp-grid">
+        <div class="empty"><div class="icon">👥</div><p>กำลังโหลด...</p></div>
+      </div>
+    </div>
+
+    <!-- ── Setup Guide ── -->
+    <div class="page" id="page-setup">
+      <div class="page-header">
+        <h1>วิธีติดตั้งระบบ</h1>
+        <p>ขั้นตอนการ Setup ตั้งแต่ต้นจนใช้งานได้</p>
+      </div>
+
+      <div class="setup-steps">
+        <div class="step-card">
+          <div class="step-num">1</div>
+          <div class="step-content">
+            <h4>เปิด Google Cloud Project</h4>
+            <p>ไปที่ <strong>console.cloud.google.com</strong> → สร้าง Project ใหม่ → เปิดใช้ <strong>Cloud Vision API</strong> และ <strong>Google Sheets API</strong></p>
+            <p style="margin-top:6px">จากนั้นสร้าง <strong>Service Account</strong> → ดาวน์โหลด Key เป็น <code style="background:var(--bg);padding:2px 6px;border-radius:4px;">google-credentials.json</code></p>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-num">2</div>
+          <div class="step-content">
+            <h4>สร้าง Google Sheet</h4>
+            <p>สร้าง Spreadsheet ใหม่ → คัดลอก Sheet ID จาก URL → แชร์ Sheet ให้ Email ของ Service Account (Editor)</p>
+            <div class="code-block">URL: docs.google.com/spreadsheets/d/<span style="color:#f0883e;">SPREADSHEET_ID</span>/edit</div>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-num">3</div>
+          <div class="step-content">
+            <h4>สร้าง LINE Official Account</h4>
+            <p>ไปที่ <strong>developers.line.biz</strong> → สร้าง Provider → สร้าง Channel (Messaging API) → เปิด Bot ให้เข้า Group ได้ → คัดลอก Channel Access Token และ Channel Secret</p>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-num">4</div>
+          <div class="step-content">
+            <h4>Deploy Backend Server</h4>
+            <p>ใช้ <strong>Railway.app</strong> หรือ <strong>Render.com</strong> (ฟรี) → Upload โค้ด → ตั้ง Environment Variables</p>
+            <div class="code-block">LINE_CHANNEL_SECRET=xxxx
+LINE_CHANNEL_TOKEN=xxxx
+SPREADSHEET_ID=xxxx
+GOOGLE_CREDS_FILE=google-credentials.json</div>
+            <p style="margin-top:8px">รัน Setup Sheet ก่อน 1 ครั้ง:</p>
+            <div class="code-block">pip install -r requirements.txt
+python setup_sheets.py
+uvicorn app:app --host 0.0.0.0 --port 8000</div>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-num">5</div>
+          <div class="step-content">
+            <h4>ตั้ง LINE Webhook</h4>
+            <p>LINE Developers Console → Webhook URL ใส่ URL ของ Server:</p>
+            <div class="code-block">https://your-server.railway.app/webhook</div>
+            <p style="margin-top:8px">กด Verify → ✅ Success → เปิด "Use webhook"</p>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-num">6</div>
+          <div class="step-content">
+            <h4>ลงทะเบียนพนักงาน</h4>
+            <p>ไปที่หน้า "ลงทะเบียนพนักงาน" ในระบบนี้ → กรอกชื่อ → อัปโหลดรูปหน้าชัด → กดลงทะเบียน</p>
+            <p style="margin-top:6px">หรือเรียก API โดยตรง:</p>
+            <div class="code-block">POST /register
+Content-Type: multipart/form-data
+name=สมชาย ใจดี
+file=&lt;image file&gt;</div>
+          </div>
+        </div>
+
+        <div class="step-card">
+          <div class="step-num">7</div>
+          <div class="step-content">
+            <h4>เชิญ Bot เข้า LINE Group</h4>
+            <p>เพิ่ม LINE Bot เป็นสมาชิกใน Group พนักงาน → พนักงานส่งรูปถ่ายหน้าในช่วงเวลาที่กำหนด → ระบบตอบอัตโนมัติและบันทึกลง Google Sheets ✅</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+// ─── Config ───────────────────────────────────────────────────────────────────
+const API_BASE = "https://carefree-nature-production-f53b.up.railway.app";
+
+// ─── State ────────────────────────────────────────────────────────────────────
+let allRecords   = [];
+let allEmployees = [];
+
+// ─── Clock ────────────────────────────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  document.getElementById("clock").textContent =
+    now.toLocaleTimeString("th-TH", { hour12: false });
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ─── Date Display ─────────────────────────────────────────────────────────────
+const THAI_MONTHS = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+function thaiDate(d = new Date()) {
+  return `${d.getDate()} ${THAI_MONTHS[d.getMonth()]} ${d.getFullYear() + 543}`;
+}
+document.getElementById("today-date").textContent = thaiDate();
+
+// ─── Page Navigation ──────────────────────────────────────────────────────────
+function showPage(name) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+  document.getElementById(`page-${name}`).classList.add("active");
+  event.currentTarget.classList.add("active");
+  if (name === "attendance") renderAttTable();
+  if (name === "employees")  renderEmpGrid();
+}
+
+// ─── Load Data from API ───────────────────────────────────────────────────────
+async function loadData() {
+  try {
+    const [attRes, empRes] = await Promise.all([
+      fetch(`${API_BASE}/api/attendance`).then(r => r.json()).catch(() => ({ records: [] })),
+      fetch(`${API_BASE}/api/employees`).then(r => r.json()).catch(() => ({ employees: [] })),
+    ]);
+    allRecords   = attRes.records   || [];
+    // API คืน [{name, photo, active}] — เก็บเป็น object array
+    allEmployees = (empRes.employees || []);
+    updateDashboard();
+    populateDateFilter();
+  } catch (e) {
+    // Offline demo mode
+    loadDemoData();
+  }
+}
+
+function loadDemoData() {
+  const names = ["สมชาย ใจดี","สมหญิง รักงาน","วิชัย เก่งมาก","นารี สวยงาม","ประยุทธ ขยัน"];
+  const today = new Date().toLocaleDateString("th-TH");
+  allEmployees = names.map(n => ({ name: n, photo: "", active: true }));
+  allRecords = [];
+  names.forEach((n, i) => {
+    allRecords.push({ date: today, day: "ศุกร์", name: n, type: "เข้างาน", time: `0${7+i}:${String(Math.floor(Math.random()*59)).padStart(2,"0")}` });
+    if (i < 3) allRecords.push({ date: today, day: "ศุกร์", name: n, type: "ออกงาน", time: `1${7+i}:${String(Math.floor(Math.random()*59)).padStart(2,"0")}` });
+  });
+  allRecords.reverse();
+  updateDashboard();
+  populateDateFilter();
+}
+
+// ─── Dashboard ────────────────────────────────────────────────────────────────
+function updateDashboard() {
+  const todayStr = new Date().toLocaleDateString("th-TH");
+  const todayRecs = allRecords.filter(r => r.date === todayStr);
+  const inSet  = new Set(todayRecs.filter(r => r.type === "เข้างาน").map(r => r.name));
+  const outSet = new Set(todayRecs.filter(r => r.type === "ออกงาน").map(r => r.name));
+
+  document.getElementById("stat-in").textContent      = inSet.size;
+  document.getElementById("stat-out").textContent     = outSet.size;
+  document.getElementById("stat-pending").textContent = Math.max(0, inSet.size - outSet.size);
+  // นับเฉพาะพนักงานที่ยังอยู่ (active)
+  const activeCount = allEmployees.filter(e => e.active !== false).length;
+  document.getElementById("stat-total").textContent   = activeCount;
+
+  renderRecentTable();
+  renderWeeklyChart();
+}
+
+function renderRecentTable() {
+  const tbody = document.getElementById("recent-tbody");
+  const recent = allRecords.slice(-10).reverse();
+  if (!recent.length) {
+    tbody.innerHTML = `<tr><td colspan="4"><div class="empty"><div class="icon">📭</div><p>ยังไม่มีบันทึก</p></div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = recent.map(r => `
+    <tr>
+      <td style="font-weight:600">${r.name}</td>
+      <td><span class="badge ${r.type === "เข้างาน" ? "badge-in" : "badge-out"}">
+        ${r.type === "เข้างาน" ? "🌅" : "🌆"} ${r.type}
+      </span></td>
+      <td class="mono">${r.time}</td>
+      <td style="color:var(--muted)">${r.date}</td>
+    </tr>`).join("");
+}
+
+function renderWeeklyChart() {
+  const chart = document.getElementById("weekly-chart");
+  const days  = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    days.push(d.toLocaleDateString("th-TH"));
+  }
+  const dayLabels = ["อา","จ","อ","พ","พฤ","ศ","ส"];
+  chart.innerHTML = days.map((dateStr, idx) => {
+    const recs = allRecords.filter(r => r.date === dateStr);
+    const inC  = new Set(recs.filter(r => r.type === "เข้างาน").map(r => r.name)).size;
+    const outC = new Set(recs.filter(r => r.type === "ออกงาน").map(r => r.name)).size;
+    const max  = Math.max(allEmployees.filter(e => e.active !== false).length, 1);
+    const inH  = Math.round((inC / max) * 40);
+    const outH = Math.round((outC / max) * 40);
+    return `<div class="bar-wrap">
+      <div style="display:flex;gap:2px;align-items:flex-end;">
+        <div class="bar in" style="height:${inH}px;width:10px"></div>
+        <div class="bar out" style="height:${outH}px;width:10px"></div>
+      </div>
+      <div class="bar-label">${dayLabels[(new Date(dateStr.split("/").reverse().join("-")).getDay())]||""}</div>
+    </div>`;
+  }).join("");
+}
+
+// ─── Attendance Table ─────────────────────────────────────────────────────────
+function renderAttTable(data = allRecords) {
+  const tbody = document.getElementById("att-tbody");
+  if (!data.length) {
+    tbody.innerHTML = `<tr><td colspan="6"><div class="empty"><div class="icon">📋</div><p>ไม่มีข้อมูล</p></div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = [...data].reverse().map((r, i) => `
+    <tr>
+      <td class="mono" style="color:var(--muted)">${data.length - i}</td>
+      <td>${r.date}</td>
+      <td style="color:var(--muted)">${r.day}</td>
+      <td style="font-weight:600">${r.name}</td>
+      <td><span class="badge ${r.type === "เข้างาน" ? "badge-in" : "badge-out"}">
+        ${r.type === "เข้างาน" ? "🌅" : "🌆"} ${r.type}
+      </span></td>
+      <td class="mono">${r.time}</td>
+    </tr>`).join("");
+}
+
+function filterTable() {
+  const q    = document.getElementById("search-input").value.toLowerCase();
+  const type = document.getElementById("type-filter").value;
+  const date = document.getElementById("date-filter").value;
+  const filtered = allRecords.filter(r =>
+    (!q    || r.name.toLowerCase().includes(q)) &&
+    (!type || r.type === type) &&
+    (!date || r.date === date)
+  );
+  renderAttTable(filtered);
+}
+
+function populateDateFilter() {
+  const sel   = document.getElementById("date-filter");
+  const dates = [...new Set(allRecords.map(r => r.date))].slice(-30);
+  sel.innerHTML = `<option value="">ทุกวัน</option>` +
+    dates.map(d => `<option value="${d}">${d}</option>`).join("");
+}
+
+function exportCSV() {
+  const headers = ["วันที่","วัน","ชื่อพนักงาน","ประเภท","เวลา"];
+  const rows = allRecords.map(r => [r.date, r.day, r.name, r.type, r.time].join(","));
+  const csv  = [headers.join(","), ...rows].join("\n");
+  const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+  const a    = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `attendance_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  showToast("⬇ Export CSV สำเร็จ", "success");
+}
+
+// ─── Employee Grid ────────────────────────────────────────────────────────────
+function renderEmpGrid() {
+  const grid    = document.getElementById("emp-grid");
+  const showAll = document.getElementById("show-inactive")?.checked;
+  const list    = showAll ? allEmployees : allEmployees.filter(e => e.active !== false);
+
+  // อัพเดท counter
+  const countEl = document.getElementById("emp-count");
+  if (countEl) {
+    const activeN   = allEmployees.filter(e => e.active !== false).length;
+    const inactiveN = allEmployees.length - activeN;
+    countEl.textContent = `${activeN} คน (พ้นสภาพ ${inactiveN} คน)`;
+  }
+
+  if (!list.length) {
+    grid.innerHTML = `<div class="empty"><div class="icon">👥</div><p>ยังไม่มีพนักงาน</p></div>`;
+    return;
+  }
+  grid.innerHTML = list.map(emp => {
+    // รองรับทั้ง object {name,active} และ string (demo)
+    const name    = typeof emp === "string" ? emp : emp.name;
+    const active  = typeof emp === "string" ? true : (emp.active !== false);
+    const initial = name.charAt(0);
+    const inactiveClass = active ? "" : " inactive";
+    const statusHtml = active
+      ? `<div class="emp-status">✅ ลงทะเบียนแล้ว</div>
+         <button class="btn-deactivate" onclick="toggleStatus('${name}', false)">🚫 พ้นสภาพ</button>`
+      : `<div class="emp-status" style="color:var(--danger)">🚫 พ้นสภาพ</div>
+         <button class="btn-reactivate" onclick="toggleStatus('${name}', true)">✅ คืนสภาพ</button>`;
+    return `<div class="emp-card${inactiveClass}">
+      <div class="emp-avatar">${initial}</div>
+      <div class="emp-name">${name}</div>
+      ${statusHtml}
+    </div>`;
+  }).join("");
+}
+
+async function toggleStatus(name, activate) {
+  const action = activate ? "reactivate" : "deactivate";
+  const label  = activate ? "คืนสภาพ" : "พ้นสภาพ";
+  if (!confirm(`ยืนยัน${label} "${name}" ?`)) return;
+  try {
+    const res  = await fetch(`${API_BASE}/${action}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showToast(`✅ ${data.message}`, "success");
+      // อัพเดท local state
+      allEmployees = allEmployees.map(e => {
+        const n = typeof e === "string" ? e : e.name;
+        if (n === name) return { name, photo: e.photo || "", active: activate };
+        return e;
+      });
+      renderEmpGrid();
+      updateDashboard();
+    } else {
+      showToast(`❌ ${data.detail || "เกิดข้อผิดพลาด"}`, "error");
+    }
+  } catch (err) {
+    showToast("❌ เชื่อมต่อ server ไม่ได้", "error");
+  }
+}
+
+// ─── Register ─────────────────────────────────────────────────────────────────
+function previewImage(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = document.getElementById("preview-img");
+    img.src   = e.target.result;
+    img.style.display = "block";
+    document.getElementById("drop-zone").style.display = "none";
+  };
+  reader.readAsDataURL(file);
+}
+
+async function registerEmployee() {
+  const name = document.getElementById("reg-name").value.trim();
+  const file = document.getElementById("reg-file").files[0];
+  if (!name) { showToast("❌ กรุณากรอกชื่อพนักงาน", "error"); return; }
+  if (!file) { showToast("❌ กรุณาเลือกรูปภาพ", "error"); return; }
+
+  const formData = new FormData();
+  formData.append("name", name);
+  formData.append("file", file);
+
+  try {
+    const res  = await fetch(`${API_BASE}/register`, { method: "POST", body: formData });
+    const data = await res.json();
+    if (res.ok) {
+      showToast(`✅ ลงทะเบียน ${name} สำเร็จ`, "success");
+      document.getElementById("reg-name").value = "";
+      document.getElementById("reg-file").value = "";
+      document.getElementById("preview-img").style.display = "none";
+      document.getElementById("drop-zone").style.display   = "block";
+      await loadData();
+    } else {
+      showToast(`❌ ${data.detail || "เกิดข้อผิดพลาด"}`, "error");
+    }
+  } catch (e) {
+    showToast("⚠️ ไม่สามารถเชื่อมต่อ Server ได้", "error");
+  }
+}
+
+// ─── Migrate pkl → Google Sheets ─────────────────────────────────────────────
+async function migrateToSheets() {
+  const btn    = document.getElementById("migrate-btn");
+  const result = document.getElementById("migrate-result");
+  btn.disabled    = true;
+  btn.textContent = "⏳ กำลังย้ายข้อมูล...";
+  result.style.display = "none";
+
+  try {
+    const res  = await fetch(`${API_BASE}/migrate-to-sheets`, { method: "POST" });
+    const data = await res.json();
+    result.style.display = "block";
+    if (data.status === "ok") {
+      result.style.background = "rgba(63,185,80,0.15)";
+      result.style.border     = "1px solid var(--accent)";
+      result.innerHTML = `<strong>✅ สำเร็จ!</strong> ย้ายพนักงาน <strong>${data.migrated} คน</strong> ลง Google Sheets แล้ว<br>
+        <div style="margin-top:8px;color:var(--muted)">${data.employees.join(", ")}</div>`;
+      btn.textContent = "✅ ย้ายข้อมูลสำเร็จแล้ว";
+      showToast(`✅ ย้ายข้อมูล ${data.migrated} คน สำเร็จ`, "success");
+    } else {
+      result.style.background = "rgba(248,81,73,0.15)";
+      result.style.border     = "1px solid var(--danger)";
+      result.innerHTML = `<strong>❌ ผิดพลาด:</strong> ${data.message}`;
+      btn.disabled    = false;
+      btn.textContent = "🚀 ย้ายข้อมูลพนักงานเดิม";
+    }
+  } catch (e) {
+    result.style.display    = "block";
+    result.style.background = "rgba(248,81,73,0.15)";
+    result.style.border     = "1px solid var(--danger)";
+    result.innerHTML = "❌ ไม่สามารถเชื่อมต่อ Server ได้";
+    btn.disabled    = false;
+    btn.textContent = "🚀 ย้ายข้อมูลพนักงานเดิม";
+  }
+}
+
+// Drag & drop
+const dropZone = document.getElementById("drop-zone");
+dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("drag-over"); });
+dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-over"));
+dropZone.addEventListener("drop", e => {
+  e.preventDefault(); dropZone.classList.remove("drag-over");
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith("image/")) {
+    document.getElementById("reg-file").files;
+    const dt = new DataTransfer(); dt.items.add(file);
+    document.getElementById("reg-file").files = dt.files;
+    previewImage(document.getElementById("reg-file"));
+  }
+});
+
+// ─── Toast ────────────────────────────────────────────────────────────────────
+function showToast(msg, type = "success") {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.className   = `show ${type}`;
+  setTimeout(() => t.className = "", 3000);
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+loadData();
+setInterval(loadData, 30000);   // auto-refresh ทุก 30 วิ
+</script>
+</body>
+</html>
