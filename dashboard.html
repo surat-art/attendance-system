@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ระบบลงเวลาพนักงาน</title>
-  <!-- v8 fix summary API fields -->
+  <!-- v9 employee tabs active/inactive -->
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -264,6 +264,19 @@
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
     gap: 12px;
   }
+  /* ── employee tabs ── */
+  .emp-tabs { display:flex; gap:8px; margin-bottom:16px; border-bottom:2px solid var(--border); padding-bottom:0; }
+  .emp-tab {
+    background:none; border:none; padding:9px 18px; font-size:14px; font-weight:600;
+    color:var(--muted); cursor:pointer; border-bottom:3px solid transparent; margin-bottom:-2px;
+    border-radius:0; transition:color .15s, border-color .15s;
+  }
+  .emp-tab.active { color:var(--accent2); border-bottom-color:var(--accent2); }
+  .emp-tab-badge {
+    display:inline-block; background:var(--surface2); color:var(--muted);
+    font-size:11px; font-weight:700; padding:1px 7px; border-radius:10px; margin-left:5px;
+  }
+  .emp-tab.active .emp-tab-badge { background:var(--accent2); color:#000; }
   .emp-card {
     background: var(--surface2);
     border: 1px solid var(--border);
@@ -607,12 +620,9 @@
         <h1>รายชื่อพนักงาน</h1>
         <p>พนักงานที่ลงทะเบียนในระบบแล้ว</p>
       </div>
-      <div class="emp-filter-bar">
-        <label>
-          <input type="checkbox" id="show-inactive" onchange="renderEmpGrid()">
-          แสดงพนักงานพ้นสภาพด้วย
-        </label>
-        <span id="emp-count" style="font-size:13px;color:var(--muted)"></span>
+      <div class="emp-tabs">
+        <button class="emp-tab active" id="tab-active" onclick="switchEmpTab('active')">✅ พนักงานปัจจุบัน <span id="count-active" class="emp-tab-badge"></span></button>
+        <button class="emp-tab" id="tab-inactive" onclick="switchEmpTab('inactive')">🚫 พ้นสภาพ <span id="count-inactive" class="emp-tab-badge"></span></button>
       </div>
       <div class="emp-grid" id="emp-grid">
         <div class="empty"><div class="icon">👥</div><p>กำลังโหลด...</p></div>
@@ -887,21 +897,27 @@ function exportCSV() {
 }
 
 // ─── Employee Grid ────────────────────────────────────────────────────────────
+let _empTab="active";
+function switchEmpTab(tab){
+  _empTab=tab;
+  document.getElementById("tab-active").classList.toggle("active",tab==="active");
+  document.getElementById("tab-inactive").classList.toggle("active",tab==="inactive");
+  renderEmpGrid();
+}
 function renderEmpGrid() {
-  const grid    = document.getElementById("emp-grid");
-  const showAll = document.getElementById("show-inactive")?.checked;
-  const list    = showAll ? allEmployees : allEmployees.filter(e => e.active !== false);
-
-  // อัพเดท counter
-  const countEl = document.getElementById("emp-count");
-  if (countEl) {
-    const activeN   = allEmployees.filter(e => e.active !== false).length;
-    const inactiveN = allEmployees.length - activeN;
-    countEl.textContent = `${activeN} คน (พ้นสภาพ ${inactiveN} คน)`;
-  }
+  const grid = document.getElementById("emp-grid");
+  const activeN   = allEmployees.filter(e => e.active !== false).length;
+  const inactiveN = allEmployees.length - activeN;
+  const ca=document.getElementById("count-active"); if(ca) ca.textContent=activeN;
+  const ci=document.getElementById("count-inactive"); if(ci) ci.textContent=inactiveN;
+  const list = _empTab==="inactive"
+    ? allEmployees.filter(e => e.active === false)
+    : allEmployees.filter(e => e.active !== false);
 
   if (!list.length) {
-    grid.innerHTML = `<div class="empty"><div class="icon">👥</div><p>ยังไม่มีพนักงาน</p></div>`;
+    grid.innerHTML = _empTab==="inactive"
+      ? `<div class="empty"><div class="icon">👥</div><p>ไม่มีพนักงานพ้นสภาพ</p></div>`
+      : `<div class="empty"><div class="icon">👥</div><p>ยังไม่มีพนักงาน</p></div>`;
     return;
   }
   grid.innerHTML = list.map(emp => {
