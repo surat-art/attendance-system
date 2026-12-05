@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ระบบลงเวลาพนักงาน</title>
-  <!-- v7 employee detail modal -->
+  <!-- v8 fix summary API fields -->
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -1056,6 +1056,28 @@ function showToast(msg, type = "success") {
 // ─── Init ─────────────────────────────────────────────────────────────────────
 loadData();
 setInterval(loadData, 30000);   // auto-refresh ทุก 30 วิ
-let _empN="";async function showEmployeeDetail(n){_empN=n;const e=(window.allEmployees||[]).find(x=>(x.name||x)===n);document.getElementById("emp-modal-name").textContent=n;const av=document.getElementById("emp-modal-avatar");av.innerHTML=(e&&e.photo)?'<img src="data:image/jpeg;base64,'+e.photo+'">':n.charAt(0);document.getElementById("emp-modal-status").textContent=(e&&e.active===false)?"🚫 พ้นสภาพ":"✅ ลงทะเบียนแล้ว";const now=new Date();document.getElementById("emp-modal-month").value=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");document.getElementById("emp-modal-overlay").classList.add("open");await loadEmpDetail();}async function loadEmpDetail(){const n=_empN,m=document.getElementById("emp-modal-month").value;document.getElementById("emp-modal-stats").innerHTML='<div style="grid-column:1/-1;text-align:center;color:var(--muted);padding:16px">กำลังโหลด...</div>';document.getElementById("emp-modal-hist").innerHTML="";try{const base=typeof API_BASE!=="undefined"?API_BASE:"";const url=base+"/api/employee/"+encodeURIComponent(n)+"/summary"+(m?"?month="+m:"");const r=await fetch(url),data=await r.json();document.getElementById("emp-modal-stats").innerHTML='<div class="emp-stat-box"><div class="val">'+(data.work_days??data.days_worked??"-")+'</div><div class="lbl">วันทำงาน</div></div><div class="emp-stat-box"><div class="val" style="color:var(--warn)">'+(data.late_days??"-")+'</div><div class="lbl">มาสาย</div></div><div class="emp-stat-box"><div class="val" style="color:var(--danger)">'+(data.absent_days??"-")+'</div><div class="lbl">ขาดงาน</div></div>';const recs=data.records??data.attendance??[];if(!recs.length){document.getElementById("emp-modal-hist").innerHTML='<p style="text-align:center;color:var(--muted);padding:16px">ไม่มีบันทึกในเดือนนี้</p>';return;}document.getElementById("emp-modal-hist").innerHTML='<table class="emp-hist-table"><thead><tr><th>วันที่</th><th>วัน</th><th>ประเภท</th><th>เวลา</th><th>โครงการ</th><th>สาย</th></tr></thead><tbody>'+recs.map(r=>'<tr><td>'+(r.date||"")+'</td><td>'+(r.day||"")+'</td><td>'+(r.type||"")+'</td><td>'+(r.time||"")+'</td><td>'+(r.project||"")+'</td><td>'+(( r.late_minutes||0)>0?r.late_minutes+"นาที":"-")+'</td></tr>').join("")+'</tbody></table>';}catch(e){document.getElementById("emp-modal-stats").innerHTML='<div style="grid-column:1/-1;color:var(--danger)">โหลดไม่ได้: '+e.message+'</div>';}}function closeEmpModal(e){if(e.target.id==="emp-modal-overlay")document.getElementById("emp-modal-overlay").classList.remove("open");}function closeEmpModalBtn(){document.getElementById("emp-modal-overlay").classList.remove("open");}</script>
+let _empN="";async function showEmployeeDetail(n){_empN=n;const e=(window.allEmployees||[]).find(x=>(x.name||x)===n);document.getElementById("emp-modal-name").textContent=n;const av=document.getElementById("emp-modal-avatar");av.innerHTML=(e&&e.photo)?'<img src="data:image/jpeg;base64,'+e.photo+'">':n.charAt(0);document.getElementById("emp-modal-status").textContent=(e&&e.active===false)?"🚫 พ้นสภาพ":"✅ ลงทะเบียนแล้ว";const now=new Date();document.getElementById("emp-modal-month").value=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");document.getElementById("emp-modal-overlay").classList.add("open");await loadEmpDetail();}async function loadEmpDetail(){
+  const name=_empN,m=document.getElementById("emp-modal-month").value;
+  document.getElementById("emp-modal-stats").style.gridTemplateColumns="repeat(3,1fr)";
+  document.getElementById("emp-modal-stats").innerHTML='<div style="grid-column:1/-1;text-align:center;color:var(--muted);padding:16px">กำลังโหลด...</div>';
+  document.getElementById("emp-modal-hist").innerHTML="";
+  try{
+    const base=typeof API_BASE!=="undefined"?API_BASE:"";
+    const url=base+"/api/employee/"+encodeURIComponent(name)+"/summary"+(m?"?month="+m:"");
+    const r=await fetch(url),data=await r.json();
+    const s=data.summary||{};
+    document.getElementById("emp-modal-stats").innerHTML=
+      '<div class="emp-stat-box"><div class="val">'+(s.work_days??"-")+'</div><div class="lbl">วันทำงาน</div></div>'+
+      '<div class="emp-stat-box"><div class="val" style="color:var(--warn)">'+(s.late_days??"-")+'</div><div class="lbl">มาสาย</div></div>'+
+      '<div class="emp-stat-box"><div class="val" style="color:var(--danger)">'+(s.absent_days??"-")+'</div><div class="lbl">ขาดงาน</div></div>'+
+      '<div class="emp-stat-box"><div class="val">'+(s.total_hours!=null?Number(s.total_hours).toFixed(1):"-")+'</div><div class="lbl">ชม.รวม</div></div>'+
+      '<div class="emp-stat-box"><div class="val" style="color:var(--accent2)">'+(s.total_ot_hours!=null?Number(s.total_ot_hours).toFixed(1):"-")+'</div><div class="lbl">OT (ชม.)</div></div>'+
+      '<div class="emp-stat-box"><div class="val" style="color:var(--warn)">'+(s.total_late_minutes??"-")+'</div><div class="lbl">สาย (นาที)</div></div>';
+    const recs=data.daily??[];
+    if(!recs.length){document.getElementById("emp-modal-hist").innerHTML='<p style="text-align:center;color:var(--muted);padding:16px">ไม่มีบันทึกในเดือนนี้</p>';return;}
+    document.getElementById("emp-modal-hist").innerHTML='<table class="emp-hist-table"><thead><tr><th>วันที่</th><th>เข้า</th><th>ออก</th><th>ชม.</th><th>OT</th><th>สาย</th><th>สถานะ</th><th>โครงการ</th></tr></thead><tbody>'+recs.map(r=>'<tr><td>'+(r.date||"")+'</td><td>'+(r.in_time||"-")+'</td><td>'+(r.out_time||"-")+'</td><td>'+(r.hours!=null?Number(r.hours).toFixed(1):"-")+'</td><td style="color:var(--accent2)">'+(r.ot_hours>0?Number(r.ot_hours).toFixed(1):"-")+'</td><td style="color:'+((r.late_minutes||0)>0?"var(--warn)":"inherit")+'">'+(( r.late_minutes||0)>0?r.late_minutes+"นาที":"-")+'</td><td>'+(r.status||"")+'</td><td>'+((r.projects||[]).join(", "))+'</td></tr>').join("")+'</tbody></table>';
+  }catch(e){document.getElementById("emp-modal-stats").innerHTML='<div style="grid-column:1/-1;color:var(--danger)">โหลดไม่ได้: '+e.message+'</div>';}
+}
+function closeEmpModal(e){if(e.target.id==="emp-modal-overlay")document.getElementById("emp-modal-overlay").classList.remove("open");}function closeEmpModalBtn(){document.getElementById("emp-modal-overlay").classList.remove("open");}</script>
 <div class="emp-modal-overlay" id="emp-modal-overlay" onclick="closeEmpModal(event)"><div class="emp-modal"><button class="emp-modal-close" onclick="closeEmpModalBtn()">&#x2715;</button><div class="emp-modal-header"><div class="emp-modal-avatar" id="emp-modal-avatar"></div><div><div class="emp-modal-title" id="emp-modal-name"></div><div class="emp-modal-sub" id="emp-modal-status"></div></div></div><div class="emp-modal-month"><span style="font-size:13px;color:var(--muted)">&#xe14d;&#xe37d;&#xe2d;&#xe19;:</span><input type="month" id="emp-modal-month" onchange="loadEmpDetail()"></div><div class="emp-modal-stats" id="emp-modal-stats"></div><div id="emp-modal-hist"></div></div></div></body>
 </html>
