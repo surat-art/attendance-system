@@ -914,7 +914,7 @@ function renderEmpGrid() {
       : `<div class="emp-status" style="color:var(--danger)">🚫 พ้นสภาพ</div>
          <button class="btn-reactivate" onclick="toggleStatus('${name}', true)">✅ คืนสภาพ</button>`;
     return `<div class="emp-card${inactiveClass}">
-      <div class="emp-avatar">${initial}</div>
+      <div class="emp-avatar">${emp.photo ? `<img src="data:image/jpeg;base64,${emp.photo}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : initial}</div>
       <div class="emp-name">${name}</div>
       ${statusHtml}
     </div>`;
