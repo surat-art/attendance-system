@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ระบบลงเวลาพนักงาน</title>
-  <!-- v6 deploy with deactivate buttons -->
+  <!-- v7 employee detail modal -->
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -375,6 +375,8 @@
     .sidebar { display: none; }
     .register-grid { grid-template-columns: 1fr; }
   }
+
+.emp-modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:1000;align-items:center;justify-content:center}.emp-modal-overlay.open{display:flex}.emp-modal{background:var(--surface);border:1px solid var(--border);border-radius:12px;width:min(560px,94vw);max-height:85vh;overflow-y:auto;padding:24px;position:relative}.emp-modal-header{display:flex;align-items:center;gap:16px;margin-bottom:20px}.emp-modal-avatar{width:64px;height:64px;border-radius:50%;overflow:hidden;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;color:#fff;flex-shrink:0}.emp-modal-avatar img{width:100%;height:100%;object-fit:cover}.emp-modal-title{font-size:16px;font-weight:700}.emp-modal-sub{font-size:12px;color:var(--muted);margin-top:2px}.emp-modal-close{position:absolute;top:16px;right:16px;background:none;border:none;color:var(--muted);cursor:pointer;font-size:20px}.emp-modal-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}.emp-stat-box{background:var(--surface2);border-radius:8px;padding:10px;text-align:center}.emp-stat-box .val{font-size:22px;font-weight:700;color:var(--accent)}.emp-stat-box .lbl{font-size:11px;color:var(--muted);margin-top:2px}.emp-hist-table{width:100%;border-collapse:collapse;font-size:12px}.emp-hist-table th{background:var(--surface2);padding:6px 8px;text-align:left;border-bottom:1px solid var(--border);color:var(--muted)}.emp-hist-table td{padding:6px 8px;border-bottom:1px solid var(--border)}.emp-modal-month{display:flex;align-items:center;gap:8px;margin-bottom:14px}.emp-modal-month input[type=month]{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:4px 8px;font-size:13px}
 </style>
 </head>
 <body>
@@ -913,7 +915,7 @@ function renderEmpGrid() {
          <button class="btn-deactivate" onclick="toggleStatus('${name}', false)">🚫 พ้นสภาพ</button>`
       : `<div class="emp-status" style="color:var(--danger)">🚫 พ้นสภาพ</div>
          <button class="btn-reactivate" onclick="toggleStatus('${name}', true)">✅ คืนสภาพ</button>`;
-    return `<div class="emp-card${inactiveClass}">
+    return `<div class="emp-card${inactiveClass}" onclick="showEmployeeDetail('${name}')" style="cursor:pointer">
       <div class="emp-avatar">${emp.photo ? `<img src="data:image/jpeg;base64,${emp.photo}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">` : initial}</div>
       <div class="emp-name">${name}</div>
       ${statusHtml}
@@ -1054,6 +1056,6 @@ function showToast(msg, type = "success") {
 // ─── Init ─────────────────────────────────────────────────────────────────────
 loadData();
 setInterval(loadData, 30000);   // auto-refresh ทุก 30 วิ
-</script>
-</body>
+let _empN="";async function showEmployeeDetail(n){_empN=n;const e=(window.allEmployees||[]).find(x=>(x.name||x)===n);document.getElementById("emp-modal-name").textContent=n;const av=document.getElementById("emp-modal-avatar");av.innerHTML=(e&&e.photo)?'<img src="data:image/jpeg;base64,'+e.photo+'">':n.charAt(0);document.getElementById("emp-modal-status").textContent=(e&&e.active===false)?"🚫 พ้นสภาพ":"✅ ลงทะเบียนแล้ว";const now=new Date();document.getElementById("emp-modal-month").value=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");document.getElementById("emp-modal-overlay").classList.add("open");await loadEmpDetail();}async function loadEmpDetail(){const n=_empN,m=document.getElementById("emp-modal-month").value;document.getElementById("emp-modal-stats").innerHTML='<div style="grid-column:1/-1;text-align:center;color:var(--muted);padding:16px">กำลังโหลด...</div>';document.getElementById("emp-modal-hist").innerHTML="";try{const base=typeof API_BASE!=="undefined"?API_BASE:"";const url=base+"/api/employee/"+encodeURIComponent(n)+"/summary"+(m?"?month="+m:"");const r=await fetch(url),data=await r.json();document.getElementById("emp-modal-stats").innerHTML='<div class="emp-stat-box"><div class="val">'+(data.work_days??data.days_worked??"-")+'</div><div class="lbl">วันทำงาน</div></div><div class="emp-stat-box"><div class="val" style="color:var(--warn)">'+(data.late_days??"-")+'</div><div class="lbl">มาสาย</div></div><div class="emp-stat-box"><div class="val" style="color:var(--danger)">'+(data.absent_days??"-")+'</div><div class="lbl">ขาดงาน</div></div>';const recs=data.records??data.attendance??[];if(!recs.length){document.getElementById("emp-modal-hist").innerHTML='<p style="text-align:center;color:var(--muted);padding:16px">ไม่มีบันทึกในเดือนนี้</p>';return;}document.getElementById("emp-modal-hist").innerHTML='<table class="emp-hist-table"><thead><tr><th>วันที่</th><th>วัน</th><th>ประเภท</th><th>เวลา</th><th>โครงการ</th><th>สาย</th></tr></thead><tbody>'+recs.map(r=>'<tr><td>'+(r.date||"")+'</td><td>'+(r.day||"")+'</td><td>'+(r.type||"")+'</td><td>'+(r.time||"")+'</td><td>'+(r.project||"")+'</td><td>'+(( r.late_minutes||0)>0?r.late_minutes+"นาที":"-")+'</td></tr>').join("")+'</tbody></table>';}catch(e){document.getElementById("emp-modal-stats").innerHTML='<div style="grid-column:1/-1;color:var(--danger)">โหลดไม่ได้: '+e.message+'</div>';}}function closeEmpModal(e){if(e.target.id==="emp-modal-overlay")document.getElementById("emp-modal-overlay").classList.remove("open");}function closeEmpModalBtn(){document.getElementById("emp-modal-overlay").classList.remove("open");}</script>
+<div class="emp-modal-overlay" id="emp-modal-overlay" onclick="closeEmpModal(event)"><div class="emp-modal"><button class="emp-modal-close" onclick="closeEmpModalBtn()">&#x2715;</button><div class="emp-modal-header"><div class="emp-modal-avatar" id="emp-modal-avatar"></div><div><div class="emp-modal-title" id="emp-modal-name"></div><div class="emp-modal-sub" id="emp-modal-status"></div></div></div><div class="emp-modal-month"><span style="font-size:13px;color:var(--muted)">&#xe14d;&#xe37d;&#xe2d;&#xe19;:</span><input type="month" id="emp-modal-month" onchange="loadEmpDetail()"></div><div class="emp-modal-stats" id="emp-modal-stats"></div><div id="emp-modal-hist"></div></div></div></body>
 </html>
