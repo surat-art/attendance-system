@@ -9,3 +9,5 @@ google-auth==2.34.0
 google-api-python-client==2.143.0
 google-cloud-vision==3.7.4
 python-multipart==0.0.9
+
+# v2 deploy
