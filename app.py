@@ -349,8 +349,8 @@ def preprocess_image(image_bytes: bytes, max_dim: int = 800) -> bytes:
 _face_app = None
 _face_lock = asyncio.Lock()  # serialize face processing — กัน OOM ตอน concurrent
 INSIGHTFACE_MODEL = "buffalo_s"  # 25 MB, ~150 MB total memory ตอนรัน
-DETECTION_CONFIDENCE = 0.5
-DETECTION_SIZE = int(os.getenv("DETECTION_SIZE", "480"))  # 640 → 480 ลด memory ~50%
+DETECTION_CONFIDENCE = 0.3   # ลดจาก 0.5 รองรับหน้าเอียง/แสงน้อย
+DETECTION_SIZE = int(os.getenv("DETECTION_SIZE", "640"))  # เพิ่มกลับ 640 ตรวจจับได้ดีขึ้น
 EMBEDDING_MODEL_NAME = INSIGHTFACE_MODEL
 
 def get_face_app():
@@ -921,7 +921,7 @@ async def handle_event(event: dict):
             # ตรวจ + identify ในครั้งเดียว (เดิมทำซ้ำ 2 รอบ — กิน memory 2 เท่า)
             status, name = detect_and_identify(image_bytes)
         if status == "no_face":
-            await reply_line(reply_token, "❌ ไม่พบใบหน้าในรูป\nกรุณาถ่ายรูปให้เห็นหน้าชัดเจน")
+            await reply_line(reply_token, "❌ ไม่พบใบหน้าในรูป\nกรุณาถ่ายหน้าตรงกล้อง อย่าหันข้าง และแสงสว่างเพียงพอ")
             return
         if status == "unknown" or not name:
             await reply_line(reply_token, "❓ ไม่พบข้อมูลพนักงานในระบบ\nกรุณาติดต่อ HR เพื่อลงทะเบียน")
