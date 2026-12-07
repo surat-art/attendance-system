@@ -349,8 +349,8 @@ def preprocess_image(image_bytes: bytes, max_dim: int = 800) -> bytes:
 _face_app = None
 _face_lock = asyncio.Lock()  # serialize face processing — กัน OOM ตอน concurrent
 INSIGHTFACE_MODEL = "buffalo_s"  # 25 MB, ~150 MB total memory ตอนรัน
-DETECTION_CONFIDENCE = 0.3   # ลดจาก 0.5 รองรับหน้าเอียง/แสงน้อย
-DETECTION_SIZE = int(os.getenv("DETECTION_SIZE", "640"))  # เพิ่มกลับ 640 ตรวจจับได้ดีขึ้น
+DETECTION_CONFIDENCE = 0.5
+DETECTION_SIZE = int(os.getenv("DETECTION_SIZE", "480"))  # 640 → 480 ลด memory ~50%
 EMBEDDING_MODEL_NAME = INSIGHTFACE_MODEL
 
 def get_face_app():
