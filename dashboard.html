@@ -772,7 +772,7 @@ async function loadData() {
 
 function loadDemoData() {
   const names = ["สมชาย ใจดี","สมหญิง รักงาน","วิชัย เก่งมาก","นารี สวยงาม","ประยุทธ ขยัน"];
-  const today = new Date().toLocaleDateString("th-TH");
+  const today = fmtDate();
   allEmployees = names.map(n => ({ name: n, photo: "", active: true }));
   allRecords = [];
   names.forEach((n, i) => {
@@ -784,10 +784,23 @@ function loadDemoData() {
   populateDateFilter();
 }
 
+// ─── Date helpers ─────────────────────────────────────────────────────────────
+// ระบบหลังบ้านบันทึกวันที่เป็น "DD/MM/YYYY" (ค.ศ.) — ใช้รูปแบบเดียวกันเวลาเทียบวันที่
+function fmtDate(d = new Date()) {
+  return String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear();
+}
+// แปลงวันที่จากบันทึกให้เป็นรูปแบบเดียวกัน (รองรับทั้ง 9/12/2569 และ 09/12/2026)
+function normDate(s) {
+  const m = String(s || "").trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (!m) return String(s || "");
+  let y = Number(m[3]); if (y > 2400) y -= 543;
+  return m[1].padStart(2, "0") + "/" + m[2].padStart(2, "0") + "/" + y;
+}
+
 // ─── Dashboard ────────────────────────────────────────────────────────────────
 function updateDashboard() {
-  const todayStr = new Date().toLocaleDateString("th-TH");
-  const todayRecs = allRecords.filter(r => r.date === todayStr);
+  const todayStr = fmtDate();
+  const todayRecs = allRecords.filter(r => normDate(r.date) === todayStr);
   const inSet  = new Set(todayRecs.filter(r => r.type === "เข้างาน").map(r => r.name));
   const outSet = new Set(todayRecs.filter(r => r.type === "ออกงาน").map(r => r.name));
 
@@ -825,11 +838,11 @@ function renderWeeklyChart() {
   const days  = [];
   for (let i = 6; i >= 0; i--) {
     const d = new Date(); d.setDate(d.getDate() - i);
-    days.push(d.toLocaleDateString("th-TH"));
+    days.push(fmtDate(d));
   }
   const dayLabels = ["อา","จ","อ","พ","พฤ","ศ","ส"];
   chart.innerHTML = days.map((dateStr, idx) => {
-    const recs = allRecords.filter(r => r.date === dateStr);
+    const recs = allRecords.filter(r => normDate(r.date) === dateStr);
     const inC  = new Set(recs.filter(r => r.type === "เข้างาน").map(r => r.name)).size;
     const outC = new Set(recs.filter(r => r.type === "ออกงาน").map(r => r.name)).size;
     const max  = Math.max(allEmployees.filter(e => e.active !== false).length, 1);
